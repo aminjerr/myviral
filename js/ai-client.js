@@ -9,7 +9,7 @@ export const AI_PROVIDERS = [
   {
     id: 'gemini',
     name: 'Google Gemini',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'gemini-3.5-flash-lite',
     supportsBrowserCors: true,
     note: 'Sesuai untuk Bahasa Melayu natural. Disyorkan guna melalui Worker.',
   },
