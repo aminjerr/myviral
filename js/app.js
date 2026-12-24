@@ -84,8 +84,10 @@ import {
   ENGINE_MODES,
   getProviderInfo,
   getEngineModeLabel,
+  healthCheckWorker,
   testProviderConnection,
   generateContentPackViaAi,
+  searchViralViaWorker,
 } from './ai-client.js';
 
 import {
@@ -95,33 +97,12 @@ import {
   renderViraMessageHtml,
 } from './vira.js';
 
-
-function normalizeAiSettings(settings = {}) {
-  const provider = AI_PROVIDERS.some((p) => p.id === settings.provider) ? settings.provider : 'gemini';
-  let model = String(settings.model || '').trim() || getProviderInfo(provider).defaultModel;
-  if (provider === 'openrouter' && model === 'openai/gpt-4o-mini') model = 'openrouter/free';
-  if (provider === 'groq' && model.startsWith('llama-3.3')) model = 'openai/gpt-oss-120b';
-
-  let engineMode = settings.engineMode;
-  if (engineMode === 'worker' || engineMode === 'byok_worker') engineMode = 'byok_direct';
-  if (engineMode !== 'local' && engineMode !== 'byok_direct') engineMode = 'local';
-
-  return {
-    ...settings,
-    engineMode,
-    provider,
-    model,
-    workerUrl: '',
-    accessCode: '',
-  };
-}
-
 // --- Global App State ---
 const state = {
   activeTab: 'viral',
   activePlatformTab: 'facebook',
   activeLibTab: 'packs',
-  settings: normalizeAiSettings(loadSettings()),
+  settings: loadSettings(),
   theme: loadTheme(),
   connectors: createConnectorRegistry(),
   sampleSignals: getSampleSignals(),
@@ -241,8 +222,13 @@ function switchTab(tabName) {
 function updateHeaderEngineChip() {
   const label = document.getElementById('header-engine-label');
   const dot = document.getElementById('header-engine-dot');
-  const mode = state.settings.engineMode === 'byok_direct' ? 'byok_direct' : 'local';
-  const shortLabel = mode === 'byok_direct' ? 'BYOK · Direct' : 'Mod Tempatan';
+  const mode = state.settings.engineMode || 'local';
+  const shortLabel = {
+    local: 'Mod Tempatan',
+    worker: 'Worker AI',
+    byok_worker: 'BYOK · Worker',
+    byok_direct: 'BYOK · Direct',
+  }[mode] || 'Mod Tempatan';
   if (label) label.textContent = shortLabel;
   if (dot) dot.classList.toggle('live', mode !== 'local');
 }
@@ -941,71 +927,13 @@ function renderLibrary() {
     .join('');
 }
 
-
-function updateSettingsAiHint() {
-  const modeEl = document.getElementById('set-engine-mode');
-  const providerEl = document.getElementById('set-provider');
-  if (!modeEl || !providerEl) return;
-  const info = getProviderInfo(providerEl.value);
-
-  const hint = document.getElementById('set-engine-hint');
-  if (hint) {
-    hint.textContent =
-      modeEl.value === 'byok_direct'
-        ? 'AI guna API key sendiri, terus dari browser. Tak perlu Worker.'
-        : 'AI live mati. Content pack guna enjin tempatan.';
-  }
-
-  const providerHint = document.getElementById('set-provider-hint');
-  if (providerHint) providerHint.textContent = info.note || '';
-
-  const keyLink = document.getElementById('set-api-key-link');
-  if (keyLink) {
-    if (info.keyUrl) {
-      keyLink.href = info.keyUrl;
-      keyLink.classList.remove('hidden');
-    } else {
-      keyLink.classList.add('hidden');
-    }
-  }
-
-  const customWrap = document.getElementById('set-custom-url-wrap');
-  if (customWrap) {
-    customWrap.classList.toggle('hidden', !['custom', 'ollama'].includes(providerEl.value));
-  }
-}
-
-function collectSettingsFromForm() {
-  const typedKey = document.getElementById('set-api-key').value.trim();
-  const provider = document.getElementById('set-provider').value;
-  const settings = {
-    ...state.settings,
-    engineMode: document.getElementById('set-engine-mode').value,
-    workerUrl: '',
-    accessCode: '',
-    provider,
-    model: document.getElementById('set-model').value.trim() || getProviderInfo(provider).defaultModel,
-    customBaseUrl: document.getElementById('set-custom-url').value.trim(),
-    facebookAppId: document.getElementById('set-fb-app-id').value.trim(),
-    rememberByokKey: document.getElementById('set-remember-key').checked,
-    apiKey: typedKey || state.settings.apiKey || '',
-    voiceProfile: {
-      ...state.settings.voiceProfile,
-      formality: document.getElementById('vp-formality').value,
-      assertiveness: document.getElementById('vp-assertiveness').value,
-      sentenceLength: document.getElementById('vp-length').value,
-      lightHumor: document.getElementById('vp-humor').value,
-      avoidPhrases: document.getElementById('vp-avoid').value.trim(),
-      writingSample: document.getElementById('vp-sample').value.trim(),
-    },
-  };
-  return { typedKey, settings };
-}
-
 // --- SETTINGS TAB ---
 function renderSettingsForm() {
   const s = state.settings;
   document.getElementById('set-engine-mode').value = s.engineMode || 'local';
+  document.getElementById('set-engine-hint').textContent = getEngineModeLabel(s.engineMode);
+  document.getElementById('set-worker-url').value = s.workerUrl || '';
+  document.getElementById('set-access-code').value = s.accessCode || '';
   document.getElementById('set-provider').value = s.provider || 'gemini';
   document.getElementById('set-model').value = s.model || getProviderInfo(s.provider).defaultModel;
   document.getElementById('set-custom-url').value = s.customBaseUrl || '';
@@ -1015,7 +943,9 @@ function renderSettingsForm() {
   document.getElementById('set-api-key-status').textContent = s.apiKey
     ? `Key aktif (disembunyikan): ${maskApiKey(s.apiKey)}`
     : 'Tiada key disimpan.';
-  updateSettingsAiHint();
+
+  const customWrap = document.getElementById('set-custom-url-wrap');
+  customWrap.classList.toggle('hidden', !['custom', 'ollama'].includes(s.provider));
 
   // Voice profile
   const vp = s.voiceProfile || {};
@@ -1286,7 +1216,26 @@ function bindEvents() {
     e.preventDefault();
     state.viralFilter.query = document.getElementById('viral-search-input').value;
     state.lastUpdatedAt = nowIso();
-    // Sistem BYOK direct: connector live tidak digunakan, papar import dan data contoh.
+    // If Worker mode configured, try live viral search too (partial failure safe)
+    if (state.settings.workerUrl && state.settings.engineMode !== 'local') {
+      const res = await searchViralViaWorker({
+        query: state.viralFilter.query,
+        platform: state.viralFilter.platform,
+        settings: state.settings,
+      });
+      if (res.ok && res.data) {
+        if (Array.isArray(res.data.connectors)) {
+          state.connectors = createConnectorRegistry(
+            Object.fromEntries(res.data.connectors.map((c) => [c.platform, c]))
+          );
+        }
+        if (Array.isArray(res.data.signals) && res.data.signals.length > 0) {
+          state.liveSignals = res.data.signals;
+        } else {
+          showToast('Connector social belum memulangkan signal live. Paparkan import & data contoh.', 'info');
+        }
+      }
+    }
     renderViralSignals();
   });
 
@@ -1679,28 +1628,47 @@ function bindEvents() {
   });
 
   // Settings
-  document.getElementById('set-engine-mode').addEventListener('change', () => {
-    updateSettingsAiHint();
+  document.getElementById('set-engine-mode').addEventListener('change', (e) => {
+    document.getElementById('set-engine-hint').textContent = getEngineModeLabel(e.target.value);
   });
   document.getElementById('set-provider').addEventListener('change', (e) => {
     const info = getProviderInfo(e.target.value);
     document.getElementById('set-model').value = info.defaultModel;
-    updateSettingsAiHint();
+    document.getElementById('set-custom-url-wrap').classList.toggle('hidden', !['custom', 'ollama'].includes(e.target.value));
   });
   document.getElementById('set-theme').addEventListener('change', (e) => applyTheme(e.target.value));
 
   document.getElementById('btn-save-settings').addEventListener('click', () => {
-    const { typedKey, settings: next } = collectSettingsFromForm();
-    if (typedKey && next.engineMode === 'local') next.engineMode = 'byok_direct';
+    const typedKey = document.getElementById('set-api-key').value.trim();
+    const remember = document.getElementById('set-remember-key').checked;
+    const next = {
+      ...state.settings,
+      engineMode: document.getElementById('set-engine-mode').value,
+      workerUrl: document.getElementById('set-worker-url').value.trim(),
+      accessCode: document.getElementById('set-access-code').value.trim(),
+      provider: document.getElementById('set-provider').value,
+      model: document.getElementById('set-model').value.trim() || getProviderInfo(document.getElementById('set-provider').value).defaultModel,
+      customBaseUrl: document.getElementById('set-custom-url').value.trim(),
+      facebookAppId: document.getElementById('set-fb-app-id').value.trim(),
+      rememberByokKey: remember,
+      apiKey: typedKey || state.settings.apiKey || '',
+      voiceProfile: {
+        ...state.settings.voiceProfile,
+        formality: document.getElementById('vp-formality').value,
+        assertiveness: document.getElementById('vp-assertiveness').value,
+        sentenceLength: document.getElementById('vp-length').value,
+        lightHumor: document.getElementById('vp-humor').value,
+        avoidPhrases: document.getElementById('vp-avoid').value.trim(),
+        writingSample: document.getElementById('vp-sample').value.trim(),
+      },
+    };
     state.settings = next;
     saveSettings(next);
     renderSettingsForm();
     showToast(
-      typedKey && !next.rememberByokKey
-        ? 'Tetapan disimpan. BYOK direct aktif, key untuk sesi ini sahaja.'
-        : next.engineMode === 'byok_direct' && next.apiKey
-          ? 'Tetapan disimpan. BYOK direct aktif.'
-          : 'Tetapan disimpan.',
+      typedKey && !remember
+        ? 'Tetapan disimpan. API key aktif untuk sesi ini sahaja (tidak disimpan ke browser).'
+        : 'Tetapan disimpan.',
       'success'
     );
   });
@@ -1708,28 +1676,39 @@ function bindEvents() {
   document.getElementById('btn-clear-api-key').addEventListener('click', () => {
     state.settings.apiKey = '';
     state.settings.rememberByokKey = false;
-    state.settings.engineMode = 'local';
     saveSettings(state.settings);
     renderSettingsForm();
-    showToast('API key dipadam. Mod tempatan aktif.', 'info');
+    showToast('API key dipadam.', 'info');
   });
 
   document.getElementById('btn-test-provider').addEventListener('click', async () => {
     const out = document.getElementById('provider-test-result');
     out.textContent = 'Menguji sambungan...';
-    out.style.color = '';
-    const { typedKey, settings } = collectSettingsFromForm();
-    const testSettings = {
-      ...settings,
-      engineMode: settings.engineMode === 'local' && settings.apiKey ? 'byok_direct' : settings.engineMode,
-    };
-    const res = await testProviderConnection(testSettings);
+    const res = await testProviderConnection(state.settings);
     if (res.ok) {
-      out.textContent = `Berjaya: ${res.data?.message || 'Sambungan OK'}${typedKey ? ' Tekan Simpan tetapan untuk kekalkan key ini.' : ''}`;
+      out.textContent = `Berjaya: ${res.data?.message || 'Sambungan OK'}`;
       out.style.color = 'var(--success)';
     } else {
       out.textContent = `Gagal: ${res.error?.message || 'Tidak dapat menghubungi provider.'}`;
       out.style.color = 'var(--danger)';
+    }
+  });
+
+  document.getElementById('btn-check-worker-health').addEventListener('click', async () => {
+    if (!state.settings.workerUrl) {
+      showToast('Isi URL Cloudflare Worker dahulu.', 'error');
+      return;
+    }
+    const res = await healthCheckWorker(state.settings.workerUrl);
+    if (res.ok && res.data) {
+      if (res.data.connectors) {
+        state.connectors = createConnectorRegistry(res.data.connectors);
+        renderConnectorStrip();
+        renderSettingsForm();
+      }
+      showToast(`Worker OK (${res.data.version || 'v2'}).`, 'success');
+    } else {
+      showToast(res.error?.message || 'Worker tidak dapat dihubungi.', 'error');
     }
   });
 
