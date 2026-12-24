@@ -398,7 +398,7 @@
     <section class="tab-panel" id="panel-settings" aria-labelledby="settings-heading">
       <div class="page-hero">
         <h2 id="settings-heading" style="margin:0 0 6px;font-size:clamp(22px,4.5vw,28px);font-weight:700;letter-spacing:-0.025em;">Tetapan & Sambungan</h2>
-        <p>Urus enjin AI, mod BYOK, status connector social, profil suara, tema, PWA dan backup data tempatan.</p>
+        <p>Urus enjin AI BYOK, profil suara, tema, PWA dan backup data tempatan. AI guna API key sendiri, terus dari browser.</p>
       </div>
 
       <div class="settings-grid">
@@ -412,16 +412,6 @@
             <span class="field-hint" id="set-engine-hint"></span>
           </div>
 
-          <div class="field">
-            <label for="set-worker-url">URL Cloudflare Worker MyViral</label>
-            <input type="url" id="set-worker-url" class="input" placeholder="https://myviral-worker.your-subdomain.workers.dev">
-          </div>
-
-          <div class="field">
-            <label for="set-access-code">Kod akses aplikasi (untuk Worker owner mode)</label>
-            <input type="password" id="set-access-code" class="input" placeholder="Pilihan jika diwajibkan oleh Worker" autocomplete="off">
-          </div>
-
           <div class="form-grid-2">
             <div class="field">
               <label for="set-provider">Provider AI</label>
@@ -433,6 +423,8 @@
             </div>
           </div>
 
+          <span class="field-hint" id="set-provider-hint" style="display:block;margin:-4px 0 12px;"></span>
+
           <div class="field hidden" id="set-custom-url-wrap">
             <label for="set-custom-url">Base URL endpoint tersuai (HTTPS)</label>
             <input type="url" id="set-custom-url" class="input" placeholder="https://api.example.com/v1">
@@ -442,6 +434,7 @@
             <label for="set-api-key">API Key sendiri (BYOK)</label>
             <input type="password" id="set-api-key" class="input" placeholder="Masukkan API key (tidak ditunjuk penuh selepas simpan)" autocomplete="off">
             <span class="field-hint" id="set-api-key-status">Tiada key disimpan.</span>
+            <a id="set-api-key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="field-hint" style="display:inline-block;margin-top:4px;">Ambil API key provider ini</a>
           </div>
 
           <div class="toggle-row">
@@ -468,8 +461,8 @@
           <div class="card">
             <div class="card-title-row">
               <h3 class="card-title">Status Connector Social Media</h3>
-              <button type="button" class="btn btn-sm" id="btn-check-worker-health">Semak Worker</button>
             </div>
+            <p class="muted-text" style="font-size:12.5px;margin:0 0 10px;">Connector live tidak digunakan dalam sistem BYOK. Guna import manual atau data contoh.</p>
             <div id="settings-connectors-list"></div>
           </div>
 
