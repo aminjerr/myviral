@@ -279,7 +279,24 @@ async function callUpstreamAi({ config, systemInstruction, messages, jsonMode = 
       return { ok: false, code: 'PROVIDER_QUOTA_EXCEEDED', status: 429, retryable: false };
     }
     if (!res.ok) {
-      return { ok: false, code: 'UPSTREAM_ERROR', status: 502, retryable: res.status >= 500 };
+      let detail = '';
+      try {
+        const errJson = await res.json();
+        detail = errJson?.error?.message || errJson?.error?.status || '';
+      } catch {
+        detail = '';
+      }
+      // Bersihkan sebarang kebocoran API key sebelum dipulangkan
+      const safeDetail = String(detail).slice(0, 200).replaceAll(config.apiKey, '[REDACTED]');
+      return {
+        ok: false,
+        code: 'UPSTREAM_ERROR',
+        status: 502,
+        retryable: res.status >= 500,
+        message: safeDetail
+          ? `Upstream HTTP ${res.status}: ${safeDetail}`
+          : `Upstream HTTP ${res.status} daripada ${config.provider} (${config.model}).`,
+      };
     }
 
     const data = await res.json();
