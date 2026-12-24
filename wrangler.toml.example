@@ -1,0 +1,33 @@
+name = "myviral-worker"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+ALLOWED_ORIGINS = "http://localhost:8787,http://127.0.0.1:8787"
+DEFAULT_AI_PROVIDER = "gemini"
+DEFAULT_AI_MODEL = "gemini-2.5-flash"
+MAX_PAYLOAD_BYTES = "65536"
+AI_TIMEOUT_MS = "25000"
+RATE_LIMIT_PER_MIN = "30"
+
+# Untuk rate limiting merentas instance (disyorkan untuk production):
+# Konfigurasi Cloudflare Rate Limiting binding atau Durable Object.
+# Rujuk README.md untuk langkah setup penuh.
+#
+# [[unsafe.bindings]]
+# name = "RATE_LIMITER"
+# type = "ratelimit"
+# namespace_id = "1001"
+# simple = { limit = 30, period = 60 }
+#
+# Secrets (set melalui CLI, JANGAN tulis nilai di sini):
+#   wrangler secret put APP_ACCESS_CODE
+#   wrangler secret put GEMINI_API_KEY
+#   wrangler secret put OPENAI_API_KEY
+#   wrangler secret put OPENROUTER_API_KEY
+#   wrangler secret put DEEPSEEK_API_KEY
+#   wrangler secret put OLLAMA_API_KEY
+#   wrangler secret put THREADS_ACCESS_TOKEN
+#   wrangler secret put X_BEARER_TOKEN
+#   wrangler secret put INSTAGRAM_ACCESS_TOKEN
+#   wrangler secret put FACEBOOK_ACCESS_TOKEN

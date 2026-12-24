@@ -1,0 +1,13 @@
+{
+  "name": "myviral",
+  "version": "2.0.0",
+  "description": "MyViral — Signal social jadi content asal. Aplikasi AI PWA untuk penulis content social media Malaysia.",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/run-tests.mjs",
+    "serve": "python3 -m http.server 8787"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
