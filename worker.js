@@ -189,7 +189,7 @@ function defaultModelFor(provider) {
     case 'openrouter': return 'openai/gpt-4o-mini';
     case 'deepseek': return 'deepseek-chat';
     case 'ollama': return 'llama3.3';
-    default: return 'gemini-2.5-flash';
+default: return 'gemini-3.5-flash-lite';    
   }
 }
 
