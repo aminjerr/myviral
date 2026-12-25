@@ -533,3 +533,28 @@ export async function searchViralViaWorker({ query, platform = 'all', settings }
     { timeoutMs: 20000, maxRetries: 0 }
   );
 }
+
+
+/**
+ * Runs the dedicated Research Agent through Worker.
+ * The Worker retrieves public news evidence, then asks the configured AI to analyze it.
+ */
+export async function researchViralTopicViaWorker({ query, settings, timespan = '7d', maxRecords = 25 }) {
+  const endpoint = buildWorkerEndpoint(settings.workerUrl, '/viral/research');
+  if (!endpoint) {
+    return { ok: false, error: { code: 'INVALID_REQUEST', message: 'URL Cloudflare Worker belum dikonfigurasi.' } };
+  }
+  if (settings.engineMode === 'local') {
+    return { ok: false, error: { code: 'LOCAL_MODE', message: 'Research Agent memerlukan sambungan Cloudflare Worker.' } };
+  }
+  return fetchJsonWithRetry(endpoint, {
+    method: 'POST',
+    headers: buildWorkerHeaders(settings),
+    body: JSON.stringify({
+      query: String(query || '').slice(0, 180),
+      timespan: ['1d', '3d', '7d', '30d'].includes(timespan) ? timespan : '7d',
+      maxRecords: Math.min(50, Math.max(5, Number(maxRecords) || 25)),
+      ...buildByokPayload(settings),
+    }),
+  }, { timeoutMs: 60000, maxRetries: 0 });
+}

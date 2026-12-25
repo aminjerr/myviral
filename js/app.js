@@ -87,9 +87,10 @@ import {
   healthCheckWorker,
   testProviderConnection,
   generateContentPackViaAi,
+  researchViralTopicViaWorker,
 } from './ai-client.js';
 
-import { buildViralSearchLinks } from './viral-search.js';
+import { normalizeViralQuery, formatResearchDate } from './viral-search.js';
 
 import {
   VIRA_QUICK_ACTIONS,
@@ -1248,21 +1249,90 @@ function bindEvents() {
     showToast('Senarai signal dikemas kini.', 'info');
   });
 
-  // Browser-native Viral Search: generate links to public source search pages.
-  document.getElementById('viral-source-search-form').addEventListener('submit', (e) => {
+  // Research Agent: collect real public news evidence through Worker and analyze with AI.
+  document.getElementById('viral-source-search-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const query = document.getElementById('viral-source-query').value;
-    const type = document.getElementById('viral-source-type').value;
-    const platform = document.getElementById('viral-source-platform').value;
-    const links = buildViralSearchLinks(query, type, platform);
+    const query = normalizeViralQuery(
+      document.getElementById('viral-source-query').value,
+      document.getElementById('viral-source-type').value
+    );
     const target = document.getElementById('viral-search-links');
-    if (!links.length) {
-      target.textContent = 'Masukkan kata kunci atau hashtag dahulu.';
+    const button = document.getElementById('btn-open-viral-search');
+    if (!query) {
+      target.textContent = 'Masukkan keyword atau hashtag dahulu.';
       return;
     }
-    target.innerHTML = links.map((item) =>
-      `<a class="btn btn-secondary btn-sm" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.label)} ↗</a>`
-    ).join('');
+    if (state.settings.engineMode === 'local') {
+      target.innerHTML = '<p class="field-hint">Research Agent memerlukan Cloudflare Worker. Tukar mod AI di Tetapan dan pastikan URL Worker telah diisi.</p>';
+      return;
+    }
+    const original = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Agent sedang menyelidik…';
+    target.innerHTML = '<div class="notice-bar"><strong>Research Agent sedang bekerja.</strong> Mengumpul artikel awam, menyemak sumber dan menganalisis dapatan. Ini mungkin mengambil masa.</div>';
+    try {
+      const res = await researchViralTopicViaWorker({ query, settings: state.settings, timespan: document.getElementById('viral-source-platform').value || '7d', maxRecords: 25 });
+      if (!res.ok) {
+        target.innerHTML = `<div class="notice-bar warning">${escapeHtml(res.error?.message || 'Penyelidikan gagal. Semak sambungan Worker.')}</div>`;
+        return;
+      }
+      const data = res.data || {};
+      const analysis = data.analysis;
+      if (!data.articles?.length) {
+        target.innerHTML = `<div class="notice-bar warning">${escapeHtml(data.note || 'Tiada artikel ditemui.')}</div>`;
+        return;
+      }
+      const list = data.articles.map((item) => `
+        <article class="card" style="padding:12px;margin:8px 0;">
+          <strong>${escapeHtml(item.title)}</strong>
+          <div class="field-hint">${escapeHtml(item.domain || 'Sumber tidak diketahui')} · ${escapeHtml(formatResearchDate(item.publishedAt))}</div>
+          <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">Baca sumber asal ↗</a>
+        </article>`).join('');
+      const bullets = (items) => Array.isArray(items) && items.length
+        ? `<ul>${items.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul>` : '<p class="muted-text">Tiada dapatan mencukupi.</p>';
+      target.innerHTML = `
+        <section class="card" style="padding:14px;margin-top:12px;">
+          <div class="card-title-row"><h3 class="card-title">Laporan Research Agent</h3><span class="badge badge-live">AI Research</span></div>
+          <p>${escapeHtml(analysis?.summary || 'Analisis tidak tersedia.')}</p>
+          <div class="field-hint">${data.evidenceCount || 0} artikel · ${data.sourceCount || 0} domain unik · Liputan 7 hari</div>
+          <h4>Topik utama</h4>${bullets(analysis?.keyThemes)}
+          <h4>Sentimen</h4><p>${escapeHtml(analysis?.sentiment || 'Tidak dapat dinilai')}</p>
+          <h4>Kenapa isu ini penting</h4><p>${escapeHtml(analysis?.whyItMatters || '')}</p>
+          <h4>Content angles</h4>${bullets(analysis?.contentAngles)}
+          <h4>Nota pengesahan</h4>${bullets(analysis?.verificationNotes)}
+          <p class="field-hint">${escapeHtml(data.note || '')}</p>
+        </section>
+        <h3 style="margin:16px 0 8px;">Bukti sumber (${data.articles.length})</h3>${list}
+        <button type="button" class="btn btn-primary" id="btn-research-use-brief">Gunakan dapatan untuk penulisan</button>`;
+      document.getElementById('btn-research-use-brief')?.addEventListener('click', () => {
+        const signal = {
+          id: `research_${Date.now()}`,
+          title: query,
+          niche: 'Isu Semasa',
+          sourceType: 'research',
+          platforms: ['news'],
+          analysis: {
+            summary: analysis?.summary || '',
+            keyThemes: analysis?.keyThemes || [],
+            sentiment: analysis?.sentiment || '',
+            openAngles: analysis?.contentAngles || [],
+            verificationNotes: analysis?.verificationNotes || [],
+          },
+          sources: data.articles.map((item) => ({ url: item.url, title: item.title, provider: item.domain, publishedAt: item.publishedAt })),
+          risk: { level: 'medium', reasons: ['Semak fakta dan konteks sumber sebelum penerbitan.'] },
+        };
+        state.selectedSignal = signal;
+        state.brief = { ...state.brief, topic: query, notes: `Dapatan Research Agent:\n${analysis?.summary || ''}\n\nAngle:\n${(analysis?.contentAngles || []).join('\n')}\n\nSumber:\n${data.articles.slice(0, 8).map((item) => `${item.title} — ${item.url}`).join('\n')}` };
+        populateBriefDom();
+        switchTab('write');
+        showToast('Dapatan Research Agent dimasukkan ke brief penulisan.', 'success');
+      });
+    } catch (err) {
+      target.innerHTML = `<div class="notice-bar warning">${escapeHtml(err.message || 'Ralat tidak dijangka semasa penyelidikan.')}</div>`;
+    } finally {
+      button.disabled = false;
+      button.textContent = original;
+    }
   });
 
   // Manual Import Signal
