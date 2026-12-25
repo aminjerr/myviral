@@ -87,8 +87,9 @@ import {
   healthCheckWorker,
   testProviderConnection,
   generateContentPackViaAi,
-  searchViralViaWorker,
 } from './ai-client.js';
+
+import { buildViralSearchLinks } from './viral-search.js';
 
 import {
   VIRA_QUICK_ACTIONS,
@@ -1216,26 +1217,7 @@ function bindEvents() {
     e.preventDefault();
     state.viralFilter.query = document.getElementById('viral-search-input').value;
     state.lastUpdatedAt = nowIso();
-    // If Worker mode configured, try live viral search too (partial failure safe)
-    if (state.settings.workerUrl && state.settings.engineMode !== 'local') {
-      const res = await searchViralViaWorker({
-        query: state.viralFilter.query,
-        platform: state.viralFilter.platform,
-        settings: state.settings,
-      });
-      if (res.ok && res.data) {
-        if (Array.isArray(res.data.connectors)) {
-          state.connectors = createConnectorRegistry(
-            Object.fromEntries(res.data.connectors.map((c) => [c.platform, c]))
-          );
-        }
-        if (Array.isArray(res.data.signals) && res.data.signals.length > 0) {
-          state.liveSignals = res.data.signals;
-        } else {
-          showToast('Connector social belum memulangkan signal live. Paparkan import & data contoh.', 'info');
-        }
-      }
-    }
+    // Viral Search is discovery-only and never calls the Cloudflare Worker.
     renderViralSignals();
   });
 
@@ -1264,6 +1246,23 @@ function bindEvents() {
     state.lastUpdatedAt = nowIso();
     renderViralSignals();
     showToast('Senarai signal dikemas kini.', 'info');
+  });
+
+  // Browser-native Viral Search: generate links to public source search pages.
+  document.getElementById('viral-source-search-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const query = document.getElementById('viral-source-query').value;
+    const type = document.getElementById('viral-source-type').value;
+    const platform = document.getElementById('viral-source-platform').value;
+    const links = buildViralSearchLinks(query, type, platform);
+    const target = document.getElementById('viral-search-links');
+    if (!links.length) {
+      target.textContent = 'Masukkan kata kunci atau hashtag dahulu.';
+      return;
+    }
+    target.innerHTML = links.map((item) =>
+      `<a class="btn btn-secondary btn-sm" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.label)} ↗</a>`
+    ).join('');
   });
 
   // Manual Import Signal
