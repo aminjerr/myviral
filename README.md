@@ -1,4 +1,4 @@
-# MyViral v2.0.0
+# MyViral v2.1.1
 
 **Signal social jadi content asal.**
 
@@ -10,6 +10,32 @@ MyViral ialah aplikasi web PWA untuk penulis content social media Malaysia. Ia m
 > - **Belum live (menunggu akses API rasmi):** Connector keyword search live untuk Facebook, Threads, X dan Instagram kekal berstatus `not_connected` sehingga credential & permission API rasmi dipasang di Worker.
 
 ---
+
+## MyViral v2.1.1 — Hybrid Signal + Content
+
+Seni bina v2.1.1 memisahkan pengesanan signal daripada penjanaan kandungan:
+
+- **Viral Search Engine (browser-only):** alat discovery untuk mencari keyword/hashtag pada Google News, Google Trends, YouTube, Reddit, Threads, X dan TikTok. Ia hanya membuka halaman carian sumber asal; ia tidak memanggil Cloudflare Worker, tidak menulis kandungan dan tidak mendakwa telah mengumpul engagement secara automatik.
+- **Signal workflow:** pengguna menilai hasil pada sumber asal, kemudian boleh memasukkan post atau maklumat relevan melalui Import manual. Signal yang dipilih boleh dihantar ke Content Engine melalui tindakan yang memang tersedia dalam aplikasi.
+- **Content Engine + Vira Content Buddy:** kekal menggunakan Cloudflare Worker untuk AI live. Mod `worker` dan `byok_worker` dikekalkan, begitu juga mod `byok_direct` dan `local`. URL Worker, access code, provider dan tetapan AI tidak ditukar secara automatik.
+- **Worker `/viral/search`:** tidak digunakan oleh Viral Search Engine browser-only. Endpoint Worker sedia ada dikekalkan dalam `worker.js` untuk keserasian, tetapi bukan sebahagian daripada carian signal Lite.
+- **Storage:** Library dan data aplikasi kekal di IndexedDB peranti. Buat backup JSON secara berkala.
+
+### Cara guna Viral Search
+1. Buka tab **VIRAL**.
+2. Masukkan kata kunci atau hashtag dalam **Viral Search Engine**.
+3. Pilih jenis carian dan sumber.
+4. Tekan **Buka carian** dan semak hasil di laman sumber asal.
+5. Import secara manual post atau maklumat yang mahu dijadikan signal. Search Engine tidak mengisi signal atau engagement secara automatik.
+
+### Setup AI penulisan dan Vira
+1. Buka **Tetapan**.
+2. Pilih mod Worker yang telah digunakan (`Worker MyViral` atau `BYOK melalui Worker`).
+3. Pastikan URL Cloudflare Worker dan kod akses (jika digunakan) kekal betul.
+4. Pilih provider/model AI dan uji sambungan.
+5. Jana content pack atau gunakan Vira Content Buddy. Kedua-duanya kekal melalui Worker dalam mod Worker.
+
+**Nota:** Viral Search browser-only tidak menghapuskan atau menggantikan Worker. Worker masih diperlukan untuk AI live bagi penulisan dan Vira apabila mod Worker dipilih.
 
 ## Struktur projek
 
@@ -23,14 +49,15 @@ myviral/
   icon-512.png
   icon-maskable-512.png
   apple-touch-icon.png
-  worker.js                # Cloudflare Worker API v2.0
+  worker.js                # Cloudflare Worker untuk Content Engine dan Vira AI
   wrangler.toml.example    # Contoh konfigurasi deploy Worker
   .env.example             # Senarai nama environment variable & secret (tanpa nilai)
   package.json
   js/
     schema.js              # Schema kanonik v2, validasi, sanitasi & helper
     storage.js             # IndexedDB + localStorage, migrasi v1→v2, export/import
-    viral-engine.js        # Connector registry, dedupe, clustering, skor VIRAL v2, sample data
+    viral-engine.js        # Dedupe, clustering, skor VIRAL v2, sample data
+    viral-search.js        # Pautan carian signal awam browser-native
     content-engine.js      # Generator local_fallback, audit fakta, semakan kualiti, versi
     distribution.js        # Web intent (URLSearchParams), copy-and-open, Web Share API, share log
     ai-client.js           # Client Worker & BYOK, retry/backoff, idempotency, prompt boundary
@@ -73,7 +100,7 @@ npm test
 
 ---
 
-## Deploy Backend (Cloudflare Worker)
+## Arkib: Deploy Worker lama (tidak diperlukan untuk Lite)
 
 1. Salin `wrangler.toml.example` kepada `wrangler.toml`.
 2. Kemas kini `ALLOWED_ORIGINS` supaya mengandungi domain GitHub Pages anda.

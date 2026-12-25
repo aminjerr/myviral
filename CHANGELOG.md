@@ -1,3 +1,21 @@
+## v2.1.1 — Signal-only Viral Search, Worker retained for AI
+- Betulkan seni bina: Viral Search hanya membuka carian sumber awam untuk discovery signal; ia tidak memanggil endpoint `/viral/search` pada Worker.
+- Kekalkan Cloudflare Worker untuk AI Content Engine dan Vira Content Buddy.
+- Pulihkan pilihan mod `worker`, `byok_worker`, `byok_direct` dan `local`.
+- Buang migrasi automatik yang menukar mod Worker sedia ada kepada `local`.
+- Pulihkan senarai provider penuh dalam tetapan.
+- Kekalkan data, tetapan Worker, access code, URL Worker, dan aliran penulisan sedia ada.\n- Tambah ujian regresi untuk memastikan Viral Search tidak memanggil Worker dan mod Worker AI kekal tersedia.
+
+# Changelog
+
+## v2.1.0 — MyViral Lite
+- Tambah Viral Search Engine browser-native untuk kata kunci dan hashtag.
+- Sumber carian: Google News, Google Trends, YouTube, Reddit, Threads, X dan TikTok.
+- Tiada backend / Cloudflare Worker diperlukan untuk carian sumber awam dan mod tempatan.
+- UI mod AI dipermudah kepada mod tempatan dan BYOK terus browser; pilihan provider dipaparkan mengikut sokongan browser.
+- Worker lama dikekalkan sebagai fail legacy untuk rollback, bukan aliran operasi Lite.
+- Service Worker cache version dinaikkan.
+
 # Changelog — MyViral
 
 ## 2.0.0 — 24 Disember 2026

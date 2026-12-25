@@ -5,7 +5,7 @@
  *  - JANGAN cache: API key, response AI, data connector private, POST request, atau halaman auth
  */
 
-const CACHE_VERSION = 'myviral-shell-v2.0.0';
+const CACHE_VERSION = 'myviral-shell-v2.1.1';
 const APP_SHELL_FILES = [
   './',
   './index.html',
@@ -18,6 +18,7 @@ const APP_SHELL_FILES = [
   './js/schema.js',
   './js/storage.js',
   './js/viral-engine.js',
+  './js/viral-search.js',
   './js/content-engine.js',
   './js/distribution.js',
   './js/ai-client.js',

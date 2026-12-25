@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>MyViral — Signal social jadi content asal</title>
+  <title>MyViral v2.1.1 — Signal social jadi content asal</title>
   <meta name="description" content="MyViral ialah aplikasi AI untuk penulis content social media Malaysia. Cari signal social media, faham kenapa orang peduli, dan hasilkan content asal untuk Facebook, Threads, X dan Instagram.">
   <meta name="theme-color" id="meta-theme-color" content="#F7F8FA">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -72,7 +72,7 @@
     <section class="tab-panel active" id="panel-viral" aria-labelledby="viral-heading">
       <div class="page-hero">
         <h1 id="viral-heading">Apa yang tengah bergerak di social media?</h1>
-        <p>Cari signal daripada Facebook, Threads, X dan Instagram, faham kenapa orang peduli, kemudian tukar jadi content asal ikut platform. Sumber idea hanya daripada social media.</p>
+        <p>Cari signal melalui sumber awam. Viral Search hanya untuk discovery; penulisan dan Vira Content Buddy kekal menggunakan Cloudflare Worker.</p>
       </div>
 
       <div class="notice-bar warning" id="viral-provenance-notice">
@@ -80,6 +80,45 @@
           <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
         </svg>
         <span><strong>Status jujur:</strong> Connector API social rasmi belum disambung. Signal asas di bawah ialah <strong>Data contoh</strong> untuk uji aliran kerja. Masukkan post yang kau nampak melalui <strong>Import manual</strong> untuk analisa signal sendiri.</span>
+      </div>
+
+      <div class="card" id="viral-search-engine-card" style="margin-bottom:14px;">
+        <div class="card-title-row">
+          <h2 class="card-title">Viral Search Engine</h2>
+          <span class="badge badge-live">Signal sahaja · Browser</span>
+        </div>
+        <p class="muted-text" style="margin:0 0 12px;">Mod discovery sahaja: buka carian keyword/hashtag pada sumber asal. Tidak menggunakan Worker, tidak menjana content dan tidak mengumpul likes, shares atau ranking secara automatik.</p>
+        <form id="viral-source-search-form">
+          <div class="field">
+            <label for="viral-source-query">Kata kunci atau hashtag</label>
+            <input type="search" id="viral-source-query" class="input" placeholder="Contoh: harga barang, #Malaysia, Elfira Loy">
+          </div>
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="viral-source-type">Jenis carian</label>
+              <select id="viral-source-type" class="select">
+                <option value="keyword">Kata kunci</option>
+                <option value="hashtag">Hashtag</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="viral-source-platform">Sumber</label>
+              <select id="viral-source-platform" class="select">
+                <option value="all">Semua sumber</option>
+                <option value="news">Google News</option>
+                <option value="trends">Google Trends</option>
+                <option value="youtube">YouTube</option>
+                <option value="reddit">Reddit</option>
+                <option value="threads">Threads</option>
+                <option value="x">X</option>
+                <option value="tiktok">TikTok</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary" id="btn-open-viral-search">Buka carian</button>
+        </form>
+        <div id="viral-search-links" class="btn-row" style="margin-top:12px;" aria-live="polite"></div>
+        <p class="field-hint" style="margin-top:10px;">Nota: hasil kekal pada platform sumber. Semak dan pilih signal sendiri; import post secara manual jika mahu dianalisis. Fungsi AI penulisan dan Vira masih menggunakan Cloudflare Worker.</p>
       </div>
 
       <div class="card" style="margin-bottom: 14px;">
