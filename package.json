@@ -1,0 +1,14 @@
+
+{
+  "name": "myviral",
+  "version": "2.2.0",
+  "description": "MyViral - Research Agent dan Writing Agent melalui Cloudflare Worker.",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/run-tests.mjs",
+    "serve": "python3 -m http.server 8787"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
