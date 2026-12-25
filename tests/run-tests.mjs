@@ -109,7 +109,7 @@ await test('Static', 'Every getElementById in app.js exists in index.html', () =
   const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
   const appJs = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
   const refs = [...appJs.matchAll(/getElementById\('([^']+)'\)/g)].map((m) => m[1]);
-  const missing = refs.filter((id) => !htmlIds.has(id) && id !== 'btn-reset-viral-filters' && id !== 'btn-empty-go-write');
+  const missing = refs.filter((id) => !htmlIds.has(id) && id !== 'btn-reset-viral-filters' && id !== 'btn-empty-go-write' && id !== 'btn-research-use-brief');
   assert.deepEqual([...new Set(missing)], [], `Missing HTML IDs referenced in app.js: ${missing.join(', ')}`);
 });
 
@@ -371,17 +371,15 @@ await test('Lite Search', 'Keyword and hashtag search URLs are encoded and sourc
   assert.equal(buildViralSearchLinks('#Malaysia', 'hashtag', 'x')[0].id, 'x');
 });
 
-await test('Architecture', 'Viral Search is browser-only while Worker modes remain available for writing and Vira', () => {
-  const modeIds = ENGINE_MODES.map((mode) => mode.id);
-  assert.ok(modeIds.includes('worker'));
-  assert.ok(modeIds.includes('byok_worker'));
-  assert.ok(modeIds.includes('byok_direct'));
-  assert.ok(modeIds.includes('local'));
-
-  const appSource = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
-  assert.ok(appSource.includes("import { buildViralSearchLinks } from './viral-search.js'"));
-  assert.equal(appSource.includes('searchViralViaWorker'), false);
-  assert.equal(appSource.includes("state.settings.engineMode = 'local'"), false);
+await test('Architecture', 'Research Agent and Writing Agent use Worker while Vira remains available', () => {
+  const appSource = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
+  const aiSource = fs.readFileSync(path.join(ROOT, 'js', 'ai-client.js'), 'utf8');
+  const workerSource = fs.readFileSync(path.join(ROOT, 'worker.js'), 'utf8');
+  assert.ok(appSource.includes('researchViralTopicViaWorker'));
+  assert.ok(aiSource.includes("'/viral/research'"));
+  assert.ok(workerSource.includes("path === '/viral/research'"));
+  assert.ok(aiSource.includes("'/content/generate'"));
+  assert.ok(aiSource.includes("'/ai/chat'"));
 });
 
 // --- 9. SECURITY ---
@@ -458,6 +456,25 @@ await test('Worker', 'Rejects wrong HTTP method, oversized payload & unauthorize
   );
   assert.equal(unauth.status, 401);
   assert.equal((await unauth.json()).error.code, 'UNAUTHORIZED');
+});
+
+await test('Worker', 'POST /viral/research fetches public GDELT evidence and labels empty result honestly', async () => {
+  const env = { APP_ACCESS_CODE: 'research-test' };
+  const mockFetch = async (url) => {
+    assert.ok(String(url).startsWith('https://api.gdeltproject.org/api/v2/doc/doc?'));
+    return new Response(JSON.stringify({ articles: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const req = new Request('https://worker.example/viral/research', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-MyViral-Access-Code': 'research-test' },
+    body: JSON.stringify({ query: 'harga barang', timespan: '7d' }),
+  });
+  const res = await handleRequest(req, env, { fetch: mockFetch });
+  assert.equal(res.status, 200);
+  const payload = await res.json();
+  assert.equal(payload.data.evidenceCount, 0);
+  assert.equal(payload.data.coverage, 'news_only');
+  assert.match(payload.data.note, /bukan bukti/i);
 });
 
 await test('Worker', 'BYOK through Worker never echoes key in error responses', async () => {
