@@ -156,20 +156,40 @@ function getConnectorStatuses(env) {
   };
 }
 
+const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+const DEPRECATED_GEMINI_MODELS = new Set([
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash',
+  'gemini-2.0-flash-lite',
+  'gemini-1.5-flash',
+  'gemini-1.5-pro',
+]);
+
+function normalizeModelForProvider(provider, model) {
+  const cleaned = String(model || '').trim();
+  if (!cleaned) return defaultModelFor(provider);
+  if (provider === 'gemini' && DEPRECATED_GEMINI_MODELS.has(cleaned.toLowerCase())) {
+    return GEMINI_DEFAULT_MODEL;
+  }
+  return cleaned;
+}
+
 /**
  * Resolves AI provider config either from per-request BYOK (never persisted) or Worker env secrets.
  */
 function resolveAiConfig(body, env) {
   if (body?.byok && typeof body.byok === 'object' && body.byok.apiKey) {
     const provider = String(body.byok.provider || 'gemini').toLowerCase();
-    const model = String(body.byok.model || '').trim() || defaultModelFor(provider);
+    const model = normalizeModelForProvider(provider, body.byok.model);
     const apiKey = String(body.byok.apiKey).trim();
     const baseUrl = body.byok.baseUrl ? String(body.byok.baseUrl).trim() : null;
     return { source: 'byok_worker', provider, model, apiKey, baseUrl };
   }
 
-  const provider = String(body?.provider || env?.DEFAULT_AI_PROVIDER || 'gemini').toLowerCase();
-  const model = String(body?.model || env?.DEFAULT_AI_MODEL || defaultModelFor(provider)).trim();
+  // Owner mode: prefer Worker env config over stale client-supplied provider/model
+  const provider = String(env?.DEFAULT_AI_PROVIDER || body?.provider || 'gemini').toLowerCase();
+  const model = normalizeModelForProvider(provider, env?.DEFAULT_AI_MODEL || defaultModelFor(provider));
   const keyMap = {
     gemini: env?.GEMINI_API_KEY,
     openai: env?.OPENAI_API_KEY,
@@ -189,8 +209,19 @@ function defaultModelFor(provider) {
     case 'openrouter': return 'openai/gpt-4o-mini';
     case 'deepseek': return 'deepseek-chat';
     case 'ollama': return 'llama3.3';
-    default: return 'gemini-3.5-flash-lite';
+    default: return GEMINI_DEFAULT_MODEL;
   }
+}
+
+function extractGeminiResponse(data) {
+  const candidate = data?.candidates?.[0] || null;
+  const finishReason = candidate?.finishReason || null;
+  const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
+  const text = parts
+    .filter((part) => part && !part.thought && typeof part.text === 'string')
+    .map((part) => part.text)
+    .join('');
+  return { text, finishReason };
 }
 
 function validateGeneratedPackJson(obj) {
@@ -203,7 +234,15 @@ function validateGeneratedPackJson(obj) {
   return { ok: true };
 }
 
-async function callUpstreamAi({ config, systemInstruction, messages, jsonMode = false, timeoutMs = DEFAULT_TIMEOUT_MS, fetchImpl = fetch }) {
+async function callUpstreamAi({
+  config,
+  systemInstruction,
+  messages,
+  jsonMode = false,
+  maxOutputTokens = 8192,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  fetchImpl = fetch,
+}) {
   if (!config.apiKey) {
     return { ok: false, code: 'PROVIDER_NOT_CONFIGURED', status: 400, retryable: false };
   }
@@ -229,8 +268,7 @@ async function callUpstreamAi({ config, systemInstruction, messages, jsonMode = 
             parts: [{ text: String(m.content || '') }],
           })),
           generationConfig: {
-            temperature: 0.7,
-            maxOutputTokens: 2400,
+            maxOutputTokens,
             ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
           },
         }),
@@ -300,11 +338,30 @@ async function callUpstreamAi({ config, systemInstruction, messages, jsonMode = 
     }
 
     const data = await res.json();
-    const text =
-      config.provider === 'gemini'
-        ? data?.candidates?.[0]?.content?.parts?.[0]?.text || ''
-        : data?.choices?.[0]?.message?.content || '';
+    if (config.provider === 'gemini') {
+      const { text, finishReason } = extractGeminiResponse(data);
+      if (finishReason === 'MAX_TOKENS') {
+        return {
+          ok: false,
+          code: 'AI_INVALID_OUTPUT',
+          status: 502,
+          retryable: true,
+          message: 'Output Gemini terpotong kerana mencapai had token maksimum (MAX_TOKENS).',
+        };
+      }
+      if (finishReason === 'SAFETY' || finishReason === 'RECITATION') {
+        return {
+          ok: false,
+          code: 'AI_INVALID_OUTPUT',
+          status: 502,
+          retryable: false,
+          message: `Output Gemini disekat oleh penapis keselamatan (${finishReason}).`,
+        };
+      }
+      return { ok: true, text, finishReason };
+    }
 
+    const text = data?.choices?.[0]?.message?.content || '';
     return { ok: true, text };
   } catch (err) {
     clearTimeout(timer);
@@ -456,6 +513,7 @@ export async function handleRequest(request, env = {}, deps = {}) {
       config,
       systemInstruction: 'Balas satu perkataan sahaja: OK',
       messages: [{ role: 'user', content: 'Uji sambungan.' }],
+      maxOutputTokens: 256,
       timeoutMs: 12000,
       fetchImpl,
     });
