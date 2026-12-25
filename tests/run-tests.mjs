@@ -28,6 +28,7 @@ import {
   createCanonicalContentPack,
   validateCanonicalContentPack,
   normalizeLegacyContentPack,
+  normalizeGeminiModel,
   detectPromptInjectionSignals,
 } from '../js/schema.js';
 
@@ -500,6 +501,130 @@ await test('Worker', 'Blocks SSRF private/http custom base URLs', async () => {
   const res = await handleRequest(req, {});
   assert.equal(res.status, 400);
   assert.equal((await res.json()).error.code, 'INVALID_REQUEST');
+});
+
+// --- 10. GEMINI 3.5 FLASH-LITE ---
+await test('Gemini', 'normalizeGeminiModel migrates deprecated IDs and preserves current ones', () => {
+  assert.equal(normalizeGeminiModel('gemini-2.5-flash'), 'gemini-3.5-flash-lite');
+  assert.equal(normalizeGeminiModel('gemini-2.5-flash-lite'), 'gemini-3.5-flash-lite');
+  assert.equal(normalizeGeminiModel('gemini-2.0-flash'), 'gemini-3.5-flash-lite');
+  assert.equal(normalizeGeminiModel(''), 'gemini-3.5-flash-lite');
+  assert.equal(normalizeGeminiModel('gemini-3.5-flash-lite'), 'gemini-3.5-flash-lite');
+  assert.equal(normalizeGeminiModel('gemini-helium'), 'gemini-helium');
+});
+
+await test('Gemini', 'Owner mode uses DEFAULT_AI_MODEL, drops temperature, filters thought parts & joins text', async () => {
+  let capturedUrl = '';
+  let capturedHeaders = null;
+  let capturedBody = null;
+  const mockFetch = async (url, init) => {
+    capturedUrl = url;
+    capturedHeaders = init.headers;
+    capturedBody = JSON.parse(init.body);
+    return new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            finishReason: 'STOP',
+            content: {
+              parts: [
+                { thought: true, text: 'Internal reasoning should be skipped.' },
+                { text: 'Hai, ' },
+                { text: 'ini Vira!' },
+              ],
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+
+  const req = new Request('https://worker.example/ai/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message: 'Uji Vira',
+      provider: 'openai',
+      model: 'gemini-2.5-flash',
+    }),
+  });
+  const env = {
+    GEMINI_API_KEY: 'mock-gemini-key',
+    DEFAULT_AI_PROVIDER: 'gemini',
+    DEFAULT_AI_MODEL: 'gemini-3.5-flash-lite',
+  };
+  const res = await handleRequest(req, env, { fetch: mockFetch });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.meta.provider, 'gemini');
+  assert.equal(body.meta.model, 'gemini-3.5-flash-lite');
+  assert.equal(body.data.reply, 'Hai, ini Vira!');
+  assert.ok(capturedUrl.includes('/models/gemini-3.5-flash-lite:generateContent'));
+  assert.equal(capturedHeaders['x-goog-api-key'], 'mock-gemini-key');
+  assert.equal('temperature' in capturedBody.generationConfig, false);
+  assert.ok(capturedBody.generationConfig.maxOutputTokens >= 4096);
+});
+
+await test('Gemini', 'BYOK migrates deprecated gemini-2.5-flash and /providers/test uses small token budget', async () => {
+  let capturedUrl = '';
+  let capturedBody = null;
+  const mockFetch = async (url, init) => {
+    capturedUrl = url;
+    capturedBody = JSON.parse(init.body);
+    return new Response(
+      JSON.stringify({
+        candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'OK' }] } }],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+
+  const req = new Request('https://worker.example/providers/test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      byok: { provider: 'gemini', model: 'gemini-2.5-flash', apiKey: 'mock-byok-key' },
+    }),
+  });
+  const res = await handleRequest(req, {}, { fetch: mockFetch });
+  assert.equal(res.status, 200);
+  assert.ok(capturedUrl.includes('/models/gemini-3.5-flash-lite:generateContent'));
+  assert.equal(capturedBody.generationConfig.maxOutputTokens, 256);
+});
+
+await test('Gemini', 'Returns AI_INVALID_OUTPUT when finishReason is MAX_TOKENS', async () => {
+  const mockFetch = async () =>
+    new Response(
+      JSON.stringify({
+        candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: '{"angle":"terpotong' }] } }],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+
+  const req = new Request('https://worker.example/ai/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: 'Tulis panjang' }),
+  });
+  const res = await handleRequest(req, { GEMINI_API_KEY: 'mock-key' }, { fetch: mockFetch });
+  assert.equal(res.status, 502);
+  const body = await res.json();
+  assert.equal(body.error.code, 'AI_INVALID_OUTPUT');
+  assert.ok(body.error.message.includes('MAX_TOKENS'));
+});
+
+await test('Config', '.env.example and wrangler.toml are aligned on gemini-3.5-flash-lite', () => {
+  const envEx = fs.readFileSync(path.join(ROOT, '.env.example'), 'utf8');
+  assert.ok(envEx.includes('DEFAULT_AI_MODEL=gemini-3.5-flash-lite'));
+  assert.equal(envEx.includes('gemini-2.5-flash'), false);
+
+  const wrangler = fs.readFileSync(path.join(ROOT, 'wrangler.toml'), 'utf8');
+  assert.ok(wrangler.includes('name = "myviral-worker"'));
+  assert.ok(wrangler.includes('main = "worker.js"'));
+  assert.ok(wrangler.includes('compatibility_date = "2026-01-01"'));
+  assert.ok(wrangler.includes('DEFAULT_AI_MODEL = "gemini-3.5-flash-lite"'));
 });
 
 // --- Print Summary ---
