@@ -664,7 +664,7 @@ export function createDefaultSettings() {
     schemaVersion: SCHEMA_VERSION,
     engineMode: 'local', // worker | byok_worker | byok_direct | local
     provider: 'gemini',
-    model: 'gemini-2.5-flash',
+    model: 'gemini-3.5-flash-lite',
     customBaseUrl: '',
     workerUrl: '',
     accessCode: '',
