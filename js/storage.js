@@ -6,6 +6,7 @@
 import {
   SCHEMA_VERSION,
   createDefaultSettings,
+  normalizeGeminiModel,
   normalizeLegacyContentPack,
   createCanonicalSignal,
   validateCanonicalContentPack,
@@ -211,6 +212,9 @@ export function loadSettings() {
     },
     schemaVersion: SCHEMA_VERSION,
   };
+  if (merged.provider === 'gemini') {
+    merged.model = normalizeGeminiModel(merged.model);
+  }
   // Security: if user did not opt in to remember key, ensure apiKey isn't loaded from disk
   if (!merged.rememberByokKey) {
     merged.apiKey = '';

@@ -659,12 +659,30 @@ export function createDefaultVoiceProfile() {
   };
 }
 
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+export const DEPRECATED_GEMINI_MODELS = new Set([
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash',
+  'gemini-2.0-flash-lite',
+  'gemini-1.5-flash',
+  'gemini-1.5-pro',
+]);
+
+export function normalizeGeminiModel(model) {
+  const cleaned = String(model ?? '').trim();
+  if (!cleaned || DEPRECATED_GEMINI_MODELS.has(cleaned.toLowerCase())) {
+    return DEFAULT_GEMINI_MODEL;
+  }
+  return cleaned;
+}
+
 export function createDefaultSettings() {
   return {
     schemaVersion: SCHEMA_VERSION,
     engineMode: 'local', // worker | byok_worker | byok_direct | local
     provider: 'gemini',
-    model: 'gemini-3.5-flash-lite',
+    model: DEFAULT_GEMINI_MODEL,
     customBaseUrl: '',
     workerUrl: '',
     accessCode: '',
