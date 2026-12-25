@@ -65,6 +65,8 @@ import {
 } from '../js/vira.js';
 
 import { transformLegacyV1Dump } from '../js/storage.js';
+import { normalizeViralQuery, buildViralSearchLinks } from '../js/viral-search.js';
+import { ENGINE_MODES } from '../js/ai-client.js';
 import { handleRequest } from '../worker.js';
 
 const results = [];
@@ -357,7 +359,32 @@ await test('Vira', 'Context toggle OFF genuinely returns null context pack', () 
   assert.ok(buildViraContextSummaryText(dummyState, false).includes('DIMATIKAN'));
 });
 
-// --- 8. SECURITY ---
+// --- 8. LITE SEARCH ---
+await test('Lite Search', 'Keyword and hashtag search URLs are encoded and source-limited', () => {
+  assert.equal(normalizeViralQuery(' #Malaysia ', 'hashtag'), '#Malaysia');
+  assert.equal(normalizeViralQuery('harga barang', 'keyword'), 'harga barang');
+  const links = buildViralSearchLinks('harga barang & minyak', 'keyword', 'all');
+  assert.equal(links.length, 7);
+  assert.ok(links.every((item) => item.url.startsWith('https://')));
+  assert.ok(links.find((item) => item.id === 'news').url.includes('harga%20barang'));
+  assert.equal(buildViralSearchLinks('', 'keyword', 'all').length, 0);
+  assert.equal(buildViralSearchLinks('#Malaysia', 'hashtag', 'x')[0].id, 'x');
+});
+
+await test('Architecture', 'Viral Search is browser-only while Worker modes remain available for writing and Vira', () => {
+  const modeIds = ENGINE_MODES.map((mode) => mode.id);
+  assert.ok(modeIds.includes('worker'));
+  assert.ok(modeIds.includes('byok_worker'));
+  assert.ok(modeIds.includes('byok_direct'));
+  assert.ok(modeIds.includes('local'));
+
+  const appSource = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  assert.ok(appSource.includes("import { buildViralSearchLinks } from './viral-search.js'"));
+  assert.equal(appSource.includes('searchViralViaWorker'), false);
+  assert.equal(appSource.includes("state.settings.engineMode = 'local'"), false);
+});
+
+// --- 9. SECURITY ---
 await test('Security', 'escapeHtml neutralizes XSS in AI/social text & Vira renderer', () => {
   const evil = '<img src=x onerror="alert(1)"><script>hack()</script>';
   const escaped = escapeHtml(evil);
