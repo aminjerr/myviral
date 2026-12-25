@@ -1,3 +1,13 @@
+# MyViral v2.2.0
+
+## AI Agents
+- **Research Agent**: `POST /viral/research` pada Cloudflare Worker. Mengambil artikel awam daripada GDELT untuk keyword Malaysia, kemudian AI menganalisis tema, sentimen dan content angles.
+- **Writing Agent**: `POST /content/generate` kekal untuk penjanaan content pack.
+- **Vira**: `POST /ai/chat` kekal sebagai AI content buddy.
+- Research Agent fasa pertama mengukur liputan berita sahaja. Ia tidak mengakses semua post sosial atau metrik likes/views/shares. Data sosial memerlukan sumber/API yang benar-benar boleh dicapai.
+
+Deploy `worker.js` ke Cloudflare Worker sedia ada dan deploy fail frontend ke GitHub Pages seperti aliran kerja projek semasa. Pastikan URL Worker dan access code yang sama dikekalkan dalam Tetapan MyViral.
+
 # MyViral v2.1.1
 
 **Signal social jadi content asal.**

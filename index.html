@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>MyViral v2.1.1 — Signal social jadi content asal</title>
+  <title>MyViral v2.2.0 — AI Research & Writing Agents</title>
   <meta name="description" content="MyViral ialah aplikasi AI untuk penulis content social media Malaysia. Cari signal social media, faham kenapa orang peduli, dan hasilkan content asal untuk Facebook, Threads, X dan Instagram.">
   <meta name="theme-color" id="meta-theme-color" content="#F7F8FA">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -79,15 +79,15 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:1px;" aria-hidden="true">
           <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
         </svg>
-        <span><strong>Status jujur:</strong> Connector API social rasmi belum disambung. Signal asas di bawah ialah <strong>Data contoh</strong> untuk uji aliran kerja. Masukkan post yang kau nampak melalui <strong>Import manual</strong> untuk analisa signal sendiri.</span>
+        <span><strong>Status jujur:</strong> Research Agent mengumpul bukti berita awam secara automatik. Data contoh dan import manual dilabel berasingan; liputan berita bukan ukuran viral media sosial.</span>
       </div>
 
       <div class="card" id="viral-search-engine-card" style="margin-bottom:14px;">
         <div class="card-title-row">
           <h2 class="card-title">Viral Search Engine</h2>
-          <span class="badge badge-live">Signal sahaja · Browser</span>
+          <span class="badge badge-live">Research Agent · Worker</span>
         </div>
-        <p class="muted-text" style="margin:0 0 12px;">Mod discovery sahaja: buka carian keyword/hashtag pada sumber asal. Tidak menggunakan Worker, tidak menjana content dan tidak mengumpul likes, shares atau ranking secara automatik.</p>
+        <p class="muted-text" style="margin:0 0 12px;">Masukkan keyword. Research Agent akan mengumpul artikel berita awam, menganalisis topik dan sentimen, kemudian memaparkan pautan bukti. AI penulisan dan Vira kekal menggunakan Worker.</p>
         <form id="viral-source-search-form">
           <div class="field">
             <label for="viral-source-query">Kata kunci atau hashtag</label>
@@ -102,23 +102,19 @@
               </select>
             </div>
             <div class="field">
-              <label for="viral-source-platform">Sumber</label>
+              <label for="viral-source-platform">Tempoh carian</label>
               <select id="viral-source-platform" class="select">
-                <option value="all">Semua sumber</option>
-                <option value="news">Google News</option>
-                <option value="trends">Google Trends</option>
-                <option value="youtube">YouTube</option>
-                <option value="reddit">Reddit</option>
-                <option value="threads">Threads</option>
-                <option value="x">X</option>
-                <option value="tiktok">TikTok</option>
+                <option value="1d">24 jam</option>
+                <option value="3d">3 hari</option>
+                <option value="7d" selected>7 hari</option>
+                <option value="30d">30 hari</option>
               </select>
             </div>
           </div>
-          <button type="submit" class="btn btn-primary" id="btn-open-viral-search">Buka carian</button>
+          <button type="submit" class="btn btn-primary" id="btn-open-viral-search">Mula penyelidikan</button>
         </form>
         <div id="viral-search-links" class="btn-row" style="margin-top:12px;" aria-live="polite"></div>
-        <p class="field-hint" style="margin-top:10px;">Nota: hasil kekal pada platform sumber. Semak dan pilih signal sendiri; import post secara manual jika mahu dianalisis. Fungsi AI penulisan dan Vira masih menggunakan Cloudflare Worker.</p>
+        <p class="field-hint" style="margin-top:10px;">Sumber fasa pertama: GDELT (liputan berita). Data likes, shares, views dan perbincangan sosial tidak direka atau dianggap tersedia.</p>
       </div>
 
       <div class="card" style="margin-bottom: 14px;">
@@ -585,7 +581,7 @@
               <button type="button" class="btn btn-primary hidden" id="btn-pwa-install">Pasang MyViral</button>
               <button type="button" class="btn btn-secondary" id="btn-ios-install-help">Cara pasang di iPhone</button>
             </div>
-            <p class="field-hint" style="margin-top:10px;">Versi aplikasi: <strong>MyViral v2.0.0</strong></p>
+            <p class="field-hint" style="margin-top:10px;">Versi aplikasi: <strong>MyViral v2.2.0</strong></p>
           </div>
 
           <div class="card">

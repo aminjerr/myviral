@@ -1,3 +1,14 @@
+# Changelog
+
+## v2.2.0 — AI Research Agent + Writing Agent
+- Viral Search kini memanggil endpoint Cloudflare Worker `/viral/research`.
+- Worker mengumpul artikel berita awam melalui GDELT, kemudian meminta AI menganalisis tema, sentimen, kepentingan isu dan content angles.
+- Paparan menyertakan artikel asal, domain dan tarikh sebagai bukti.
+- Dapatan boleh dihantar terus ke brief Content Engine.
+- Writing Agent (`/content/generate`) dan Vira (`/ai/chat`) dikekalkan.
+- Skop fasa pertama ialah liputan berita Malaysia; ia bukan data engagement atau ukuran viral media sosial.
+- Tambah ujian seni bina untuk membezakan Research Agent dan Writing Agent.
+
 ## v2.1.1 — Signal-only Viral Search, Worker retained for AI
 - Betulkan seni bina: Viral Search hanya membuka carian sumber awam untuk discovery signal; ia tidak memanggil endpoint `/viral/search` pada Worker.
 - Kekalkan Cloudflare Worker untuk AI Content Engine dan Vira Content Buddy.
